@@ -1,0 +1,29 @@
+# 環境変数
+.env
+
+# 作業ディレクトリ（中身はマシン固有）
+workspace/*
+!workspace/.gitkeep
+gemini-work/*
+!gemini-work/.gitkeep
+
+# Gemini 認証情報
+.gemini/
+
+# Docker 関連
+*.log
+
+# OS/IDE
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/

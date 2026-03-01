@@ -1,0 +1,112 @@
+services:
+  # ============================================================
+  # Traefik - リバースプロキシ（唯一のホスト公開ポート）
+  # ============================================================
+  traefik:
+    image: traefik:v3.3
+    container_name: sandbox-traefik
+    restart: unless-stopped
+    command:
+      - "--configFile=/etc/traefik/traefik.yml"
+    ports:
+      - "${TRAEFIK_PORT:-8080}:80"      # Windows からはこのポートのみ公開
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+    networks:
+      - webfront
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.traefik-dashboard.rule=Host(`traefik.localhost`)"
+      - "traefik.http.routers.traefik-dashboard.entrypoints=web"
+      - "traefik.http.routers.traefik-dashboard.service=api@internal"
+
+  # ============================================================
+  # AI 開発コンテナ（Antigravity / DevContainer 対応）
+  # ============================================================
+  ai-dev:
+    build:
+      context: .
+      dockerfile: dockerfiles/ai-dev.Dockerfile
+    container_name: sandbox-ai-dev
+    tty: true
+    stdin_open: true
+    working_dir: /workspace
+    volumes:
+      - ./workspace:/workspace
+    environment:
+      - TZ=${TZ:-Asia/Tokyo}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ai-dev.rule=Host(`ai.localhost`)"
+      - "traefik.http.routers.ai-dev.entrypoints=web"
+      - "traefik.http.services.ai-dev.loadbalancer.server.port=3000"
+    networks:
+      - webfront
+      - backend
+    # セキュリティ: 特権モード無効、読み取り専用ルートFS は必要に応じて有効化
+    security_opt:
+      - no-new-privileges:true
+
+  # ============================================================
+  # Gemini CLI コンテナ（CLI専用、Web公開なし）
+  # ============================================================
+  gemini-cli:
+    image: node:lts-slim
+    container_name: sandbox-gemini-cli
+    working_dir: /work
+    tty: true
+    stdin_open: true
+    command: >
+      bash -c "
+        npm install -g @google/gemini-cli --force 2>/dev/null;
+        echo '✅ Gemini CLI ready. Run: gemini';
+        bash
+      "
+    volumes:
+      - ./gemini-work:/work
+      - gemini-config:/root/.gemini
+    environment:
+      - TZ=${TZ:-Asia/Tokyo}
+    networks:
+      - backend
+    security_opt:
+      - no-new-privileges:true
+
+  # ============================================================
+  # ダッシュボード（FastAPI ステータス表示）
+  # ============================================================
+  app-dashboard:
+    build:
+      context: ./apps/dashboard
+    container_name: sandbox-dashboard
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ:-Asia/Tokyo}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`dash.localhost`)"
+      - "traefik.http.routers.dashboard.entrypoints=web"
+      - "traefik.http.services.dashboard.loadbalancer.server.port=8000"
+    networks:
+      - webfront
+      - backend
+
+# ============================================================
+# ネットワーク定義
+# ============================================================
+networks:
+  webfront:
+    driver: bridge
+    name: sandbox-webfront
+  backend:
+    driver: bridge
+    name: sandbox-backend
+    internal: false   # Web検索用にインターネットアクセスを許可
+
+# ============================================================
+# ボリューム定義
+# ============================================================
+volumes:
+  gemini-config:
+    name: sandbox-gemini-config

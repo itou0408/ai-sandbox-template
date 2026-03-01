@@ -1,0 +1,26 @@
+# Traefik v3 静的設定
+# ============================================================
+
+# API / ダッシュボード
+api:
+  dashboard: true
+  insecure: true
+
+# エントリポイント
+entryPoints:
+  web:
+    address: ":80"
+
+# Docker プロバイダ
+providers:
+  docker:
+    endpoint: "unix:///var/run/docker.sock"
+    exposedByDefault: false
+    network: sandbox-webfront
+
+# ログ
+log:
+  level: INFO
+
+# アクセスログ（デバッグ時に有効化）
+# accessLog: {}
